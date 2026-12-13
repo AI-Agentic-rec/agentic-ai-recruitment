@@ -21,9 +21,10 @@ from app.models.resultats_agents import (
     VerificationDocuments,
 )
 from app.models.utilisateur import Utilisateur
+from app.models.entretien import Entretien, StatutEntretien 
 
 __all__ = [
     "AvisIndicatif", "Candidature", "Critere", "Document", "ExigencesStructurees", "NiveauConformite",
     "Offre", "ProfilCandidat", "ResultatAnalyse", "RoleUtilisateur", "StatutCandidature", "StatutOffre",
-    "TypeDocument", "Utilisateur", "VerificationDocuments",
+    "TypeDocument", "Utilisateur", "VerificationDocuments", "Entretien", "StatutEntretien"
 ]

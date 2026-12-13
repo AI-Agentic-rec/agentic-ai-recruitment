@@ -3,6 +3,8 @@
 # Base : 8 tables du diagramme de classes UML v2 (voir database/DOCUMENTATION.md), créées par `migrate`.
 #
 # Start-up order:  postgres + redis (healthy)  ->  migrate (alembic upgrade head, runs once)  ->  api + worker
+# Visioconférence : Jitsi auto-hébergé (jitsi-web, prosody, jicofo, jvb) sur http://localhost:8080
+# Accès à Jitsi uniquement avec un jeton JWT généré par le backend (rôle modérateur côté serveur).
 
 x-backend: &backend
   build:
@@ -18,9 +20,30 @@ x-backend: &backend
     CELERY_RESULT_BACKEND: redis://redis:6379/2
     UPLOAD_DIR: storage/uploads
     OLLAMA_HOST: http://host.docker.internal:11434
+    JITSI_BASE_URL: ${JITSI_BASE_URL:-http://localhost:8080}
+    JITSI_JWT_APP_ID: ${JITSI_JWT_APP_ID:-passerelle}
+    JITSI_JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Definissez JITSI_JWT_APP_SECRET dans .env}
   volumes:
     - .:/app
     - uploads_data:/app/storage/uploads
+
+x-jitsi-common: &jitsi-common
+  XMPP_DOMAIN: meet.jitsi
+  XMPP_AUTH_DOMAIN: auth.meet.jitsi
+  XMPP_MUC_DOMAIN: muc.meet.jitsi
+  XMPP_SERVER: jitsi-prosody
+  JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:-jicofo_pass}
+  JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:-jvb_pass}
+  TZ: Africa/Casablanca
+
+x-jitsi-jwt: &jitsi-jwt
+  ENABLE_AUTH: "1"
+  AUTH_TYPE: jwt
+  ENABLE_GUESTS: "0"
+  JWT_APP_ID: ${JITSI_JWT_APP_ID:-passerelle}
+  JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Definissez JITSI_JWT_APP_SECRET dans .env}
+  JWT_ACCEPTED_ISSUERS: ${JITSI_JWT_APP_ID:-passerelle}
+  JWT_ACCEPTED_AUDIENCES: jitsi
 
 services:
   postgres:
@@ -56,20 +79,18 @@ services:
       timeout: 5s
       retries: 10
 
-  # ✅ MAILPIT AVEC PERSISTANCE
   mailpit:
     image: axllent/mailpit
     container_name: recruitment_mailpit
     restart: unless-stopped
     ports:
-      - "8025:8025" # Interface web
-      - "1025:1025" # Port SMTP
+      - "8025:8025"
+      - "1025:1025"
     environment:
-      - MP_DATA_FILE=/data/mailpit.db # ✅ LA LIGNE MAGIQUE QUI SAUVEGARDE SUR LE DISQUE
+      - MP_DATA_FILE=/data/mailpit.db
     volumes:
-      - mailpit_data:/data # ✅ VOLUME MONTÉ
+      - mailpit_data:/data
 
-  # One-shot job: creates / upgrades the 8 tables
   migrate:
     <<: *backend
     container_name: recruitment_migrate
@@ -102,7 +123,7 @@ services:
     <<: *backend
     container_name: recruitment_worker
     restart: unless-stopped
-    command: celery -A app.celery_app:celery_app worker --loglevel=info
+    command: celery -A app.celery_app:celery_app worker --loglevel=info --concurrency=1
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -119,8 +140,69 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # ---------------------------------------------------------------------------
+  # JITSI AUTO-HÉBERGÉ (visioconférence des entretiens, données en local)
+  # Authentification JWT : le backend décide qui est modérateur (recruteur).
+  # ---------------------------------------------------------------------------
+  jitsi-prosody:
+    image: jitsi/prosody:stable
+    container_name: recruitment_jitsi_prosody
+    restart: unless-stopped
+    environment:
+      <<: [*jitsi-common, *jitsi-jwt]
+      PUBLIC_URL: ${JITSI_PUBLIC_URL:-http://localhost:8080}
+      ENABLE_LOBBY: "1"
+      ENABLE_XMPP_WEBSOCKET: "0"
+      XMPP_MUC_MODULES: token_affiliation
+    volumes:
+      - jitsi_prosody:/config
+
+  jitsi-web:
+    image: jitsi/web:stable
+    container_name: recruitment_jitsi_web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      <<: [*jitsi-common, *jitsi-jwt]
+      PUBLIC_URL: ${JITSI_PUBLIC_URL:-http://localhost:8080}
+      DISABLE_HTTPS: "1"
+      ENABLE_XMPP_WEBSOCKET: "0"
+      XMPP_BOSH_URL_BASE: http://jitsi-prosody:5280
+    volumes:
+      - jitsi_web:/config
+      - ./docker/jitsi/custom-config.js:/config/custom-config.js:ro
+    depends_on:
+      - jitsi-prosody
+
+  jitsi-jicofo:
+    image: jitsi/jicofo:stable
+    container_name: recruitment_jitsi_jicofo
+    restart: unless-stopped
+    environment:
+      <<: [*jitsi-common, *jitsi-jwt]
+    volumes:
+      - ./docker/jitsi/custom-jicofo.conf:/config/custom-jicofo.conf
+    depends_on:
+      - jitsi-prosody
+
+  jitsi-jvb:
+    image: jitsi/jvb:stable
+    container_name: recruitment_jitsi_jvb
+    restart: unless-stopped
+    ports:
+      - "10000:10000/udp"
+    environment:
+      <<: *jitsi-common
+      JVB_PORT: "10000"
+      JVB_ADVERTISE_IPS: ${JVB_ADVERTISE_IPS:-127.0.0.1}
+    depends_on:
+      - jitsi-prosody
+
 volumes:
   postgres_data:
   redis_data:
   uploads_data:
-  mailpit_data: # ✅ DÉCLARATION DU VOLUME
+  mailpit_data:
+  jitsi_web:
+  jitsi_prosody:
