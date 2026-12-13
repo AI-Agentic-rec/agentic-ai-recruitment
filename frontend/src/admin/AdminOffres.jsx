@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Eye, Pencil, Plus, Send, Trash2, Lock } from "lucide-react";
+import { Eye, Pencil, Plus, Send, Trash2, Lock, Users } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../toast.jsx";
 
@@ -38,6 +38,11 @@ export default function AdminOffres() {
               <small>{o.localisation || "Lieu non précisé"} · créée le {new Date(o.date_creation).toLocaleDateString("fr-FR")}</small>
             </div>
             <div className="actions">
+              {/* ✅ NOUVEAU BOUTON : Voir les candidatures de cette offre */}
+              <Link className="btn btn-carte btn-petit" to={`/admin/offers/${o.id}/candidatures`}>
+                <Users size={16} /> Candidatures
+              </Link>
+
               {o.statut === "publiee" && <Link className="btn btn-carte btn-petit" to={`/offers/${o.id}`}><Eye size={16} />Voir</Link>}
               {o.statut !== "cloturee" && <Link className="btn btn-carte btn-petit" to={`/admin/offers/${o.id}/modifier`}><Pencil size={16} />Modifier</Link>}
               
@@ -48,7 +53,6 @@ export default function AdminOffres() {
                 <button className="btn btn-danger btn-petit" onClick={() => window.confirm("Clôturer cette offre ?") && agir(() => api.post(`/offers/${o.id}/cloturer`), "Offre clôturée.")}><Lock size={16} />Clôturer</button>
               )}
               
-              {/* ✅ BOUTON SUPPRIMER TOUJOURS VISIBLE */}
               <button className="btn btn-danger btn-petit" style={{ background: "transparent", border: "1px solid var(--alerte)", color: "var(--alerte)" }} onClick={() => window.confirm(`Supprimer définitivement l'offre "${o.titre}" ?`) && agir(() => api.del(`/offers/${o.id}`), "Offre supprimée.")}><Trash2 size={16} />Supprimer</button>
             </div>
           </div>

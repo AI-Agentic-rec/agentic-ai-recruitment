@@ -28,3 +28,5 @@ pytesseract
 Pillow
 reportlab
 aiosmtplib
+
+pyjwt>=2.8

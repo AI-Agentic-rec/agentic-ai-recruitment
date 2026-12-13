@@ -1,10 +1,9 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Briefcase, Users, LogOut } from "lucide-react";
+import { LayoutDashboard, Briefcase, Users, Calendar, LogOut } from "lucide-react"; // ✅ Ajout de Calendar
 import { useAuth } from "../auth.jsx";
 import { useToast } from "../toast.jsx";
 import { Avatar, Marque } from "../ui.jsx";
-import LangueSwitch from "../commun/LangueSwitch.jsx"; // ✅ Assure-toi d'avoir le switch ici aussi
-
+import LangueSwitch from "../commun/LangueSwitch.jsx";
 
 export default function LayoutAdmin() {
   const { user, deconnexion } = useAuth();
@@ -23,7 +22,6 @@ export default function LayoutAdmin() {
       <aside className="menu">
         <Marque />
         <nav aria-label="Espace recruteur">
-          {/* ✅ Nouveau menu */}
           <NavLink to="/admin" end className={classe}>
             <LayoutDashboard size={19} />Tableau de bord
           </NavLink>
@@ -33,6 +31,12 @@ export default function LayoutAdmin() {
           <NavLink to="/admin/candidatures" className={classe}>
             <Users size={19} />Candidatures
           </NavLink>
+          
+          {/* ✅ NOUVEAU LIEN VERS LES ENTRETIENS */}
+          <NavLink to="/admin/entretiens" className={classe}>
+            <Calendar size={19} />Entretiens
+          </NavLink>
+          
         </nav>
 
         <div className="moi">
@@ -43,7 +47,7 @@ export default function LayoutAdmin() {
           </div>
         </div>
 
-        <LangueSwitch /> {/* ✅ Bouton de langue dans l'admin */}
+        <LangueSwitch />
 
         <Link to="/" className="btn btn-doux btn-petit">Voir le site public</Link>
         <button className="btn btn-doux btn-petit" onClick={sortir}>
